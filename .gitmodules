@@ -1,0 +1,3 @@
+[submodule "ref/pmpp5e-examples"]
+	path = ref/pmpp5e-examples
+	url = https://github.com/pmpp-book/pmpp5e-examples.git

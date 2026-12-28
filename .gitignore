@@ -1,0 +1,13 @@
+# The book and teaching kit materials are not ours to publish.
+*.pdf
+teaching-kit/
+
+target/
+
+# cuda-oxide build output
+*.bc
+*.cubin
+*.ll
+*.ltoir
+*.ptx
+*.oxide-pipeline.lock

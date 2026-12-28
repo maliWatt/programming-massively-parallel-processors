@@ -1,0 +1,13 @@
+[package]
+name = "ch02-vecadd"
+version = "0.1.0"
+edition = "2024"
+
+[workspace]
+
+[dependencies]
+cuda-device = { git = "https://github.com/NVIDIA/cuda-rust.git", rev = "92b68869333f8dc16146657942d95db292932b78" }
+cuda-host = { git = "https://github.com/NVIDIA/cuda-rust.git", rev = "92b68869333f8dc16146657942d95db292932b78" }
+# Shared host-side runtime. It has to come from the same repository as
+# cuda-host, which depends on it; a crates.io copy is a second cuda-core.
+cuda-core = { git = "https://github.com/NVIDIA/cuda-rust.git", rev = "92b68869333f8dc16146657942d95db292932b78" }
