@@ -3,19 +3,52 @@
 
 use std::error::Error;
 use std::time::Instant;
+use itertools::izip;
 
-// TODO (§2.5): write the kernel module.
+use cuda_core::{CudaContext, DeviceBuffer, LaunchConfig};
+use cuda_device::{DisjointSlice, cuda_module, kernel, thread};
 
-/// z[i] = x[i] + y[i] on the CPU.
-fn vecadd_cpu(_x: &[f32], _y: &[f32], _z: &mut [f32]) {
-    // TODO (§2.3)
+#[cuda_module]
+mod kernels {
+    use super::*;
+
+    #[kernel]
+    pub fn vecadd(x: &[f32], y: &[f32], mut out: DisjointSlice<f32>) {
+        let idx = thread::index_1d();
+        let i = idx.get();
+        if let Some(slot) = out.get_mut(idx) {
+             *slot = x[i] + y[i];
+        }
+    }
 }
 
-/// z[i] = x[i] + y[i] on the GPU.
-fn vecadd_gpu(_x: &[f32], _y: &[f32], _z: &mut [f32]) -> Result<(), Box<dyn Error>> {
-    // TODO (§2.4): allocate device memory and copy the inputs over.
-    // TODO (§2.6): launch the kernel with enough blocks to cover all elements.
-    // TODO (§2.4): copy the result back.
+fn vecadd_cpu(h_x: &[f32], h_y: &[f32], h_z: &mut [f32]) {
+    for (z, x, y) in izip!(h_z, h_x, h_y) {
+        *z = x + y;
+    }
+}
+
+fn vecadd_gpu(x_h: &[f32], y_h: &[f32], z_h: &mut [f32]) -> Result<(), Box<dyn Error>> {
+    let ctx = CudaContext::new(0)?;
+    let stream = ctx.default_stream();
+    let x_d = DeviceBuffer::from_host(&stream, x_h)?;
+    let y_d = DeviceBuffer::from_host(&stream, y_h)?;
+    let mut z_d = DeviceBuffer::zeroed(&stream, z_h.len())?;
+    let module = kernels::load(&ctx)?;
+    // SAFETY: the launch is 1-D, matching index_1d(). It rounds up to whole blocks,
+    // so there can be more threads than elements; those get None from get_mut and
+    // touch no buffer. main passes x, y and z with equal lengths, and a shorter x
+    // or y would trap on the bounds check rather than read past the end.
+    unsafe {
+        module.vecadd(
+            &stream,
+            LaunchConfig::for_num_elems(z_h.len() as u32),
+            &x_d,
+            &y_d,
+            &mut z_d,
+        )?;
+    }
+    z_d.copy_to_host(&stream, z_h)?;
     Ok(())
 }
 

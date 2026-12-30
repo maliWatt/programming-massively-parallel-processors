@@ -1,5 +1,40 @@
 # Learning CUDA in Rust (PMPP, 5th edition)
 
+## Where things are
+- Progress: the table in `README.md`. Update it when I finish a lab.
+- Each lab: `labs/chNN-name/`, with its own `README.md`.
+- C++ originals and datasets: `ref/pmpp5e-examples/` (submodule).
+- Book: the PDF in the repo root (ignored by Git). PDF page = printed
+  page + 28. `pdftotext` isn't installed, and code figures are best
+  viewed as images, so use PyMuPDF:
+  `uv run --with pymupdf python -I -c '...'` (`get_text()` for prose,
+  `get_pixmap().save()` to a temp folder for figures).
+- cuda-oxide docs: `cuda-oxide/cuda-oxide-book/` in
+  <https://github.com/NVlabs/cuda-oxide>, locally in `../cuda-rust` if
+  still there. It's alpha, so check them rather than relying on memory.
+
+## Tools by chapter
+See the `Tools` column in `README.md` for the per-chapter plan:
+- **All chapters (default):** `cuda-oxide` (SIMT) for the primary lab,
+  adding Lean 4 verification (`#[launch_contract]` / `#[verify(...)]`,
+  see `cuda-oxide/oxide-proofs-preview/README.md`) wherever the preview
+  subset supports the kernel (bounds, disjoint writes, shared-memory
+  race freedom, uniform barriers), plus reading the C++ original in
+  `ref/pmpp5e-examples/` afterward.
+- **Ch 6 onward:** pair labs with Nsight Compute (`ncu`) and PTX inspection.
+- **Ch 5 (Tiling / GEMM) and Ch 20 (LLMs / Attention):** also re-implement
+  in `cutile-rs` after the `cuda-oxide` solution to compare SIMT vs. Tile.
+
+## Running a lab
+From the repo root:
+```bash
+nix --extra-experimental-features 'nix-command flakes' develop
+cd labs/ch02-vecadd
+cargo oxide run            # add `-- 1000` for a small input
+```
+Nix only sees files Git knows about, so `git add` new lab files first.
+The GPUs are shared, so timings can vary.
+
 ## Your role
 You are a teacher and helper. I am here to learn, so I write the solutions.
 
