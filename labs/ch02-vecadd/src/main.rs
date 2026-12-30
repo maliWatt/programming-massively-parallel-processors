@@ -5,13 +5,19 @@ use std::error::Error;
 use std::time::Instant;
 use itertools::izip;
 
-use cuda_core::{CudaContext, DeviceBuffer, LaunchConfig};
-use cuda_device::{DisjointSlice, cuda_module, kernel, thread};
+use cuda_core::{CudaContext, DeviceBuffer, LaunchConfig1D};
+use cuda_device::{DisjointSlice, cuda_module, kernel, thread, launch_contract, verify};
 
 #[cuda_module]
 mod kernels {
     use super::*;
 
+    #[launch_contract(
+        domain = 1,
+        block = (256, 1, 1),
+        requires = (x.len() >= out.len(), y.len() >= out.len()),
+    )]
+    #[verify(no_oob_idx(x, y, out), disjoint_writes(out), writes_all_elems(out))]
     #[kernel]
     pub fn vecadd(x: &[f32], y: &[f32], mut out: DisjointSlice<f32>) {
         let idx = thread::index_1d();
@@ -34,20 +40,12 @@ fn vecadd_gpu(x_h: &[f32], y_h: &[f32], z_h: &mut [f32]) -> Result<(), Box<dyn E
     let x_d = DeviceBuffer::from_host(&stream, x_h)?;
     let y_d = DeviceBuffer::from_host(&stream, y_h)?;
     let mut z_d = DeviceBuffer::zeroed(&stream, z_h.len())?;
-    let module = kernels::load(&ctx)?;
-    // SAFETY: the launch is 1-D, matching index_1d(). It rounds up to whole blocks,
-    // so there can be more threads than elements; those get None from get_mut and
-    // touch no buffer. main passes x, y and z with equal lengths, and a shorter x
-    // or y would trap on the bounds check rather than read past the end.
-    unsafe {
-        module.vecadd(
-            &stream,
-            LaunchConfig::for_num_elems(z_h.len() as u32),
-            &x_d,
-            &y_d,
-            &mut z_d,
-        )?;
-    }
+    // SAFETY: the embedded artifact was built from this cuda_module, so the
+    // verified kernel and its contract match what gets loaded.
+    let module = unsafe { kernels::load(&ctx)? };
+    let config = LaunchConfig1D::new(z_h.len().div_ceil(256).try_into().unwrap(), 256, 0);
+    let launch = module.prepare_vecadd(config)?;
+    module.vecadd(&stream, &launch, &x_d, &y_d, &mut z_d)?;
     z_d.copy_to_host(&stream, z_h)?;
     Ok(())
 }
